@@ -1,0 +1,40 @@
+# Импортирование необходимых библиотек 
+import telebot
+from googletrans import Translator, LANGUAGES
+from telebot import types
+from telebot.types import InlineQueryResultArticle, InputTextMessageContent
+
+# Токен
+API_TOKEN = "8291921834:AAFESDx0TaxIvmwW13D8P2ALWwB0q7IcXHQ"
+bot = telebot.TeleBot(API_TOKEN)
+
+# Переменная(ые)
+translator = Translator()
+
+# Обработчик "привествие/объяснение для чего предназначен бот"
+@bot.message_handler(commands = ["start"])
+def send_Welcome(message):
+    bot.reply_to(message, "Привет! Я бот-переводчик. Напиши мне текст и я его переведу.")
+
+# Обработчик "перевести сообщение пользователя на английский язык"
+@bot.message_handler(func = lambda message: True)
+def translate_to_english(message):
+    translated = translator.translate(message.text, dest = "en")
+    bot.reply_to(message, translated.text)
+
+# 
+@bot.inline_handler(func = lambda query: len(query.query) > 0)
+def inline_translate (query):
+    translated = translator.translate(query.query, dest = "en")
+    translation_text = translated.text 
+
+    result = InlineQueryResultArticle(
+        id = "1",
+        title = "Переводчик",
+        description = translation_text,
+        input_message_content = InputTextMessageContent(translation_text)
+    )
+
+    bot.answer_inline_query(query.id, [result])
+
+bot.polling()
