@@ -1,40 +1,79 @@
 # Импортирование необходимых библиотек 
-import telebot
-from googletrans import Translator, LANGUAGES
-from telebot import types
-from telebot.types import InlineQueryResultArticle, InputTextMessageContent
+import asyncio
+from telebot.async_telebot import AsyncTeleBot
+from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 # Токен
-API_TOKEN = "8291921834:AAFESDx0TaxIvmwW13D8P2ALWwB0q7IcXHQ"
-bot = telebot.TeleBot(API_TOKEN)
+TOKEN = "8291921834:AAFESDx0TaxIvmwW13D8P2ALWwB0q7IcXHQ"
+bot = AsyncTeleBot(TOKEN)
 
-# Переменная(ые)
-translator = Translator()
+# Переменная для хранения данных
+users = set()
 
-# Обработчик "привествие/объяснение для чего предназначен бот"
-@bot.message_handler(commands = ["start"])
-def send_Welcome(message):
-    bot.reply_to(message, "Привет! Я бот-переводчик. Напиши мне текст и я его переведу.")
+# Обработчик "начало / старт" + создание клавиатуры
+@bot.message_handler(commands=['start'])
+async def start(message):
 
-# Обработчик "перевести сообщение пользователя на английский язык"
-@bot.message_handler(func = lambda message: True)
-def translate_to_english(message):
-    translated = translator.translate(message.text, dest = "en")
-    bot.reply_to(message, translated.text)
+    users.add(message.chat.id)
 
-# 
-@bot.inline_handler(func = lambda query: len(query.query) > 0)
-def inline_translate (query):
-    translated = translator.translate(query.query, dest = "en")
-    translation_text = translated.text 
+    keyboard = InlineKeyboardMarkup()
+    keyboard.add(InlineKeyboardButton("Турция", callback_data = "turkey"))
+    keyboard.add(InlineKeyboardButton("Италия", callback_data = "italy"))
+    keyboard.add(InlineKeyboardButton("Грузия", callback_data = "georgia"))
+    keyboard.add(InlineKeyboardButton("О компании", callback_data = "about"))
 
-    result = InlineQueryResultArticle(
-        id = "1",
-        title = "Переводчик",
-        description = translation_text,
-        input_message_content = InputTextMessageContent(translation_text)
+    await bot.send_message(message.chat.id, "Добро пожаловать в турагентство!", reply_markup = keyboard)
+
+# Когда пользователь выберает раздел - уточняется информация
+@bot.callback_query_handler(func=lambda call: True)
+async def callback(call):
+
+    await bot.answer_callback_query(call.id)
+
+    # Если пользователь выберет "Турция"
+    if call.data == "turkey":
+        await bot.send_message(call.message.chat.id, "Турция \n \n 7 дней \n Отель 5 звезд \n \n Цена: 70 000 ₽")
+    
+    # Если пользователь выберет "Италия"
+    elif call.data == "italy":
+        await bot.send_message(call.message.chat.id, "Италия \n \n 5 дней \n Эксурсионный тур \n \n Цена: 95 000 ₽")
+
+    # Если пользователь выберет "Грузия"
+    elif call.data == "georgia":
+        await bot.send_message(call.message.chat.id, "Грузия \n \n 6 дней \n Горы и экскурсии \n \n Цена: 55 000 ₽")
+
+    # Если пользователь выберет "О компании"
+    elif call.data == "about":
+        await bot.send_message(call.message.chat.id, "Мы помогаем подобрать лучшие туры для отдыха. 10 лет на рынке. Много отзывов.")
+
+# Особое преложение
+async def special_offer():
+    for user in users:
+        try:
+            await bot.send_message(user, "Горящий тур в Турцию со скидкой 15%!")
+        except:
+            pass
+
+
+async def main():
+
+    scheduler = AsyncIOScheduler()
+
+    scheduler.add_job(
+        special_offer,
+        "interval",
+        minutes=1
     )
 
-    bot.answer_inline_query(query.id, [result])
+    scheduler.start()
+
+    print("Бот запущен")
+
+    await bot.infinity_polling()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
 
 bot.polling()
